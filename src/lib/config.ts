@@ -46,6 +46,8 @@ export interface DisplayConfig {
   gridCols?: number;
   logo?: LogoConfig;
   aspectRatio?: number;
+  /** Widgets touch each other and the screen's edges, with square corners. */
+  gapless?: boolean;
   /**
    * Legacy per-display proxy. Kept so saved configs round-trip, but not
    * applied: widgets use the deployment-wide VITE_CORS_PROXY_URL.
@@ -129,6 +131,7 @@ export function normalizeConfig(raw: unknown): DisplayConfig {
         : DEFAULT_CONFIG.schoolName,
     tickerEnabled,
     comingSoon: safe.comingSoon === true ? true : undefined,
+    gapless: safe.gapless === true ? true : undefined,
     gridRows:
       typeof safe.gridRows === 'number' && Number.isFinite(safe.gridRows)
         ? safe.gridRows

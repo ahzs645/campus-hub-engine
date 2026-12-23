@@ -13,6 +13,7 @@ import { useMemo, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { themeForTone, type ThemeTone, type VisibilitySignal } from '@firstform/campus-hub-widget-sdk';
 import type { LogoConfig, WidgetConfig } from '../lib/config';
 import { normalizeConfig, DEFAULT_CONFIG } from '../lib/config';
+import { DISPLAY_WIDGET_MARGIN, GAPLESS_CSS } from '../lib/display-preview';
 import { useWidgetVisibility } from '../lib/widget-visibility';
 import WidgetRenderer from './WidgetRenderer';
 
@@ -110,6 +111,9 @@ export function DisplayRenderer({
 
   const cellWidth = actualDesignWidth / gridCols;
   const cellHeight = actualDesignHeight / gridRows;
+  // Scaling rarely lands on whole pixels, which leaves hairlines of background
+  // between widgets that should touch. One screen pixel of overlap covers them.
+  const bleed = config.gapless && scale ? 1 / scale : 0;
   const widgetVisibility = useWidgetVisibility(
     config.layout,
     visibilitySignals,
@@ -145,6 +149,7 @@ export function DisplayRenderer({
         }}
       >
         <div
+          data-gapless={config.gapless ? '' : undefined}
           data-coming-soon-veil={config.comingSoon ? 'true' : undefined}
           style={{
             position: 'absolute',
@@ -154,21 +159,24 @@ export function DisplayRenderer({
               : null),
           }}
         >
+        {config.gapless && <style>{GAPLESS_CSS}</style>}
         {config.layout.map((widget: WidgetConfig, index) => {
           const visible =
             widgetVisibility.get(widget.id) ??
             (visibilitySignals === undefined || !widget.visibilityCondition);
+          const bleedLeft = widget.x <= 0 ? bleed : 0;
+          const bleedTop = widget.y <= 0 ? bleed : 0;
           return (
             <div
               key={widget.id}
               style={{
                 position: 'absolute',
                 zIndex: widget.zIndex ?? index,
-                left: widget.x * cellWidth,
-                top: widget.y * cellHeight,
-                width: widget.w * cellWidth,
-                height: widget.h * cellHeight,
-                padding: 4,
+                left: widget.x * cellWidth - bleedLeft,
+                top: widget.y * cellHeight - bleedTop,
+                width: widget.w * cellWidth + bleedLeft + bleed,
+                height: widget.h * cellHeight + bleedTop + bleed,
+                padding: config.gapless ? 0 : DISPLAY_WIDGET_MARGIN,
                 opacity: visible ? 1 : 0,
                 pointerEvents: visible ? 'auto' : 'none',
                 visibility: visible ? 'visible' : 'hidden',

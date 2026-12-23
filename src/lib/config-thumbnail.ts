@@ -100,7 +100,7 @@ export function buildConfigThumbnailSvg(
             y="${y.toFixed(2)}"
             width="${widgetWidth.toFixed(2)}"
             height="${widgetHeight.toFixed(2)}"
-            rx="${Math.max(8, Math.min(widgetWidth, widgetHeight) * 0.08).toFixed(2)}"
+            rx="${normalized.gapless ? 0 : Math.max(8, Math.min(widgetWidth, widgetHeight) * 0.08).toFixed(2)}"
             fill="${withAlpha(normalized.theme.primary, 0.26)}"
             stroke="${withAlpha(normalized.theme.accent, 0.5)}"
             stroke-width="1.2"

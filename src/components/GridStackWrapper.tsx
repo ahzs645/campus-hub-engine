@@ -5,7 +5,7 @@ import { GridStack, GridStackNode, GridItemHTMLElement } from 'gridstack';
 import 'gridstack/dist/gridstack.min.css';
 import { GridderGridStackEngine } from './GridderGridStackEngine';
 import { OverlapGridStackEngine } from './OverlapGridStackEngine';
-import { getContentScaleStyle } from '../lib/display-preview';
+import { GAPLESS_CSS, getContentScaleStyle } from '../lib/display-preview';
 
 export interface GridStackItem {
   id: string;
@@ -240,6 +240,7 @@ const GridStackWrapper = forwardRef<GridStackWrapperRef, GridStackWrapperProps>(
     return (
       <div
         className="gs-wrapper relative w-full"
+        data-gapless={margin === 0 ? '' : undefined}
         style={
           {
             '--grid-columns': columns,
@@ -248,6 +249,7 @@ const GridStackWrapper = forwardRef<GridStackWrapperRef, GridStackWrapperProps>(
           } as CSSProperties
         }
       >
+        {margin === 0 && <style>{GAPLESS_CSS}</style>}
         <div ref={gridRef} className="grid-stack">
           {items.map((item, index) => {
             const isCompact = item.w <= 2 || item.h <= 1;

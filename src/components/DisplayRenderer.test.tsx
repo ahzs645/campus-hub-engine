@@ -79,4 +79,28 @@ describe('DisplayRenderer stacking', () => {
     expect(screen.queryByText('Coming Soon')).toBeNull()
     expect(container.querySelector('[data-coming-soon-veil]')).toBeNull()
   })
+
+  it('lets widgets touch, and overlap by a screen pixel, when the display has no gaps', () => {
+    vi.stubGlobal('ResizeObserver', ResizeObserverMock)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(960)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(540)
+    const layout = [
+      { id: 'left', type: 'clock', x: 0, y: 0, w: 6, h: 8 },
+      { id: 'right', type: 'clock', x: 6, y: 0, w: 6, h: 8 },
+    ]
+    const box = (id: string) => screen.getByTestId(`widget-${id}`).parentElement!.style
+
+    const { container, rerender } = render(<DisplayRenderer config={{ layout }} />)
+    expect(container.querySelector('[data-gapless]')).toBeNull()
+    expect(box('left').padding).toBe('4px')
+    expect(box('left').width).toBe('960px')
+
+    rerender(<DisplayRenderer config={{ layout, gapless: true }} />)
+    expect(container.querySelector('[data-gapless]')).not.toBeNull()
+    expect(box('left').padding).toBe('0px')
+    // Half scale, so one screen pixel is two of the design's.
+    expect([box('left').left, box('left').width]).toEqual(['-2px', '964px'])
+    expect([box('right').left, box('right').width]).toEqual(['960px', '962px'])
+    vi.restoreAllMocks()
+  })
 })

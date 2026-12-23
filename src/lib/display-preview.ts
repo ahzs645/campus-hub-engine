@@ -4,6 +4,16 @@ export const DEFAULT_DISPLAY_ASPECT_RATIO = 16 / 9;
 export const DEFAULT_DISPLAY_GRID_COLS = 12;
 export const DEFAULT_DISPLAY_GRID_ROWS = 8;
 export const DISPLAY_REFERENCE_HEIGHT = 1080;
+/** Space on each side of a widget at the reference height, so 8px between two. */
+export const DISPLAY_WIDGET_MARGIN = 4;
+
+/**
+ * With no gaps, a widget's own rounded corners would leave holes. The element
+ * marked as the frame and the widget's outermost element become square; what
+ * is inside the widget keeps its shape.
+ */
+export const GAPLESS_CSS =
+  '[data-gapless] [data-widget-frame],[data-gapless] [data-widget-frame]>*{border-radius:0!important}';
 
 export interface DisplayPreviewMetricsInput {
   aspectRatio?: number;
@@ -12,6 +22,8 @@ export interface DisplayPreviewMetricsInput {
   displayWidth?: number;
   displayHeight?: number;
   referenceHeight?: number;
+  /** The display's own setting: widgets touch each other. */
+  gapless?: boolean;
 }
 
 export interface DisplayPreviewMetricsForCellHeightInput
@@ -44,6 +56,7 @@ export function resolveDisplayPreviewMetrics({
   displayWidth,
   displayHeight,
   referenceHeight = DISPLAY_REFERENCE_HEIGHT,
+  gapless = false,
 }: DisplayPreviewMetricsInput = {}): DisplayPreviewMetrics {
   const normalizedAspectRatio = coercePositiveNumber(
     aspectRatio,
@@ -91,7 +104,9 @@ export function resolveDisplayPreviewMetrics({
     displayHeight: resolvedHeight,
     cellWidth,
     cellHeight,
-    gridMargin: Math.max(2, Math.round(resolvedHeight * 0.0075)),
+    gridMargin: gapless
+      ? 0
+      : Math.max(1, (resolvedHeight * DISPLAY_WIDGET_MARGIN) / normalizedReferenceHeight),
     contentScale: resolvedHeight / normalizedReferenceHeight,
   };
 }

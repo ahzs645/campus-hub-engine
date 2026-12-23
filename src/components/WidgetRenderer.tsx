@@ -81,6 +81,7 @@ export default function WidgetRenderer({
   if (widget.comingSoon && !previewComingSoon) {
     return (
       <div
+        data-widget-frame=""
         className="h-full w-full relative rounded-2xl border-2 border-dashed"
         style={placeholderStyle}
       >
@@ -94,6 +95,7 @@ export default function WidgetRenderer({
   if (!Component) {
     return (
       <div
+        data-widget-frame=""
         className="h-full rounded-2xl flex items-center justify-center border-2 border-dashed"
         style={{ ...widgetSurfaceStyle(displayTheme, theme, widget.appearance), ...placeholderStyle }}
       >
@@ -104,7 +106,7 @@ export default function WidgetRenderer({
 
   return (
     <div className="h-full w-full relative" style={{ ...widgetSurfaceStyle(displayTheme, theme, widget.appearance), '--widget-theme-tint': `${theme.primary}18` } as CSSProperties}>
-      <div className={widget.comingSoon ? 'h-full w-full blur-sm grayscale pointer-events-none select-none' : 'h-full w-full'}>
+      <div data-widget-frame="" className={widget.comingSoon ? 'h-full w-full blur-sm grayscale pointer-events-none select-none' : 'h-full w-full'}>
         <WidgetErrorBoundary
           key={attempt}
           widgetType={widget.type}
