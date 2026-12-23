@@ -8,7 +8,7 @@ import {
   type SourcePickRequest,
   type WidgetOptionsProps,
 } from '@firstform/campus-hub-widget-sdk';
-import { WidgetEditPanel } from './WidgetEditDialog';
+import { WidgetEditPanel, type WidgetEditPanelProps } from './WidgetEditDialog';
 
 registerWidget({
   type: 'source-picker-test',
@@ -489,3 +489,56 @@ describe('WidgetEditPanel nested child editor', () => {
   });
 });
 
+
+describe('WidgetEditPanel live edits', () => {
+  registerWidget({
+    type: 'live-edit-test', name: 'Live edit', description: 'Test widget', icon: 'clock',
+    minW: 1, minH: 1, defaultW: 1, defaultH: 1, component: () => null,
+    OptionsComponent: ({ data, onChange }: WidgetOptionsProps) => (
+      <input aria-label="Label" value={String(data.label ?? '')}
+        onChange={(event) => onChange({ ...data, label: event.target.value })} />
+    ),
+  });
+  const calls = () => ({
+    save: vi.fn<WidgetEditPanelProps['onSave']>(), close: vi.fn<() => void>(),
+    change: vi.fn<WidgetEditPanelProps['onSave']>(), cancel: vi.fn<() => void>(),
+  });
+  const panel = (widgetId: string, on: ReturnType<typeof calls>) => (
+    <WidgetEditPanel widgetId={widgetId} widgetType="live-edit-test" initialData={{ label: widgetId }}
+      onSave={on.save} onClose={on.close} onChange={on.change} onCancel={on.cancel} />
+  );
+
+  it('reports each edit, and nothing before the first one', async () => {
+    const user = userEvent.setup();
+    const on = calls();
+    render(panel('a', on));
+    expect(on.change).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Label'), '!');
+    expect(on.change.mock.calls).toEqual([['a', { label: 'a!' }, false, undefined]]);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(on.cancel).toHaveBeenCalledOnce();
+    expect(on.close).not.toHaveBeenCalled();
+  });
+
+  it('never reports one widget\'s edits against the next', async () => {
+    const user = userEvent.setup();
+    const on = calls();
+    const { rerender } = render(panel('a', on));
+    await user.type(screen.getByLabelText('Label'), '!');
+    rerender(panel('b', on));
+    expect(screen.getByLabelText('Label')).toHaveValue('b');
+    expect(on.change).toHaveBeenCalledOnce();
+  });
+
+  it('holds back a visibility rule that is not usable yet', async () => {
+    const user = userEvent.setup();
+    const on = calls();
+    render(panel('a', on));
+    await user.click(screen.getByRole('switch', { name: 'Conditional visibility' }));
+    on.change.mockClear();
+    await user.clear(screen.getByLabelText(/Signal key/));
+    expect(on.change).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/Signal key/), 'x');
+    expect(on.change).toHaveBeenLastCalledWith('a', { label: 'a' }, false, expect.objectContaining({ source: { kind: 'signal', key: 'x' } }));
+  });
+});

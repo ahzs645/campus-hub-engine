@@ -64,6 +64,13 @@ export interface WidgetEditDialogProps {
     visibilityCondition?: SimpleVisibilityCondition,
   ) => void;
   onClose: () => void;
+  /**
+   * Optional: receives every valid edit as it is made. The host then shows edits
+   * at once and keeps them when the form closes; `onCancel` must undo them.
+   */
+  onChange?: WidgetEditDialogProps['onSave'];
+  /** Optional: Cancel was pressed. Falls back to `onClose`. */
+  onCancel?: () => void;
   /** Optional: available content sources for the source picker */
   sources?: ContentSource[];
   /** Optional accent color override — falls back to var(--color-accent) */
@@ -79,42 +86,14 @@ export interface WidgetEditDialogProps {
 
 export type WidgetEditPanelProps = Omit<WidgetEditDialogProps, 'isOpen'>;
 
-export default function WidgetEditDialog({
-  isOpen,
-  widgetId,
-  widgetType,
-  initialData,
-  comingSoon: initialComingSoon = false,
-  initialVisibilityCondition,
-  onSave,
-  onClose,
-  sources,
-  accentColor,
-  theme,
-  onViewSource,
-}: WidgetEditDialogProps) {
+export default function WidgetEditDialog({ isOpen, ...props }: WidgetEditDialogProps) {
   if (!isOpen) return null;
-
-  return (
-    <WidgetEditForm
-      widgetId={widgetId}
-      widgetType={widgetType}
-      initialData={initialData}
-      comingSoon={initialComingSoon}
-      initialVisibilityCondition={initialVisibilityCondition}
-      sources={sources}
-      accentColor={accentColor}
-      theme={theme}
-      onSave={onSave}
-      onClose={onClose}
-      onViewSource={onViewSource}
-      presentation="dialog"
-    />
-  );
+  return <WidgetEditForm key={props.widgetId} {...props} presentation="dialog" />;
 }
 
+// Keyed so that one widget's edits can never be reported against the next one.
 export function WidgetEditPanel(props: WidgetEditPanelProps) {
-  return <WidgetEditForm {...props} presentation="panel" />;
+  return <WidgetEditForm key={props.widgetId} {...props} presentation="panel" />;
 }
 
 function WidgetEditForm({
@@ -125,6 +104,8 @@ function WidgetEditForm({
   initialVisibilityCondition,
   onSave,
   onClose,
+  onChange,
+  onCancel = onClose,
   sources,
   accentColor,
   theme,
@@ -189,6 +170,10 @@ function WidgetEditForm({
     ? (sources?.find((s) => s._id === sourceRef.sourceId) as LinkedSource | undefined)
     : undefined;
 
+  // Choosing data comes first until there is some. Decided once, so linking a
+  // source does not move the form under the pointer.
+  const [optionsFirst] = useState(() => getSourceReferences(initialData).length > 0);
+
   const isDialog = presentation === 'dialog';
 
   // Sync initial data when the edited widget changes. Compare by value: hosts
@@ -242,9 +227,12 @@ function WidgetEditForm({
     setData((current) => detachChangedSourceReferences(current, newData, widgetDef?.acceptsSources));
   }, [widgetDef]);
 
-  const handleNestedOptionsChange = useCallback((newData: Record<string, unknown>) => {
-    setNestedData((current) => detachChangedSourceReferences(current, newData, nestedDef?.acceptsSources));
-  }, [nestedDef]);
+  const changeNested = (newData: Record<string, unknown>) => {
+    setNestedData(newData);
+    if (onChange) nestedEdit?.onApply(newData);
+  };
+  const handleNestedOptionsChange = (newData: Record<string, unknown>) =>
+    changeNested(detachChangedSourceReferences(nestedData, newData, nestedDef?.acceptsSources));
 
   const openNestedEditor = useCallback((request: NestedWidgetEditRequest) => {
     // An unregistered child type has nothing to edit; leave the container's
@@ -258,52 +246,49 @@ function WidgetEditForm({
     setNestedEdit(null);
   }, []);
 
+  const cancelNestedEditor = () => {
+    if (onChange && nestedEdit) nestedEdit.onApply(nestedEdit.data ?? {});
+    setNestedEdit(null);
+  };
+
   const applyNestedEditor = useCallback(() => {
     if (!nestedEdit) return;
     nestedEdit.onApply(nestedData);
     setNestedEdit(null);
   }, [nestedData, nestedEdit]);
 
-  const handleSave = useCallback(() => {
-    const trimmedSignalKey = signalKey.trim();
-    if (visibilityEnabled && !isVisibilitySignalKey(trimmedSignalKey)) return;
-    if (
-      visibilityEnabled &&
-      visibilityBehavior === 'pulse' &&
-      (!Number.isFinite(autoHideSeconds) || autoHideSeconds <= 0)
-    ) {
-      return;
-    }
+  const trimmedSignalKey = signalKey.trim();
+  const visibilityValid =
+    !visibilityEnabled ||
+    (isVisibilitySignalKey(trimmedSignalKey) &&
+      (visibilityBehavior !== 'pulse' ||
+        (Number.isFinite(autoHideSeconds) && autoHideSeconds > 0)));
+  const visibilityCondition: SimpleVisibilityCondition | undefined = visibilityEnabled
+    ? {
+        source: { kind: 'signal' as const, key: trimmedSignalKey },
+        operator: visibilityOperator,
+        ...(visibilityOperator === 'equals' || visibilityOperator === 'not-equals'
+          ? { value: parseVisibilityScalar(expectedValue) }
+          : {}),
+        behavior: visibilityBehavior,
+        ...(visibilityBehavior === 'pulse' ? { autoHideSeconds } : {}),
+      }
+    : undefined;
 
-    const requiresExpectedValue =
-      visibilityOperator === 'equals' ||
-      visibilityOperator === 'not-equals';
-    const visibilityCondition = visibilityEnabled
-      ? {
-          source: { kind: 'signal' as const, key: trimmedSignalKey },
-          operator: visibilityOperator,
-          ...(requiresExpectedValue
-            ? { value: parseVisibilityScalar(expectedValue) }
-            : {}),
-          behavior: visibilityBehavior,
-          ...(visibilityBehavior === 'pulse' ? { autoHideSeconds } : {}),
-        }
-      : undefined;
+  const formKey = JSON.stringify([data, comingSoon, visibilityCondition ?? null]);
+  const reportedKey = useRef(formKey);
+  useEffect(() => {
+    if (!onChange || !visibilityValid || reportedKey.current === formKey) return;
+    reportedKey.current = formKey;
+    onChange(widgetId, data, comingSoon, visibilityCondition);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- formKey covers the form's values.
+  }, [formKey, visibilityValid, onChange, widgetId]);
+
+  const handleSave = () => {
+    if (!visibilityValid) return;
     onSave(widgetId, data, comingSoon, visibilityCondition);
     onClose();
-  }, [
-    autoHideSeconds,
-    comingSoon,
-    data,
-    expectedValue,
-    onClose,
-    onSave,
-    signalKey,
-    visibilityBehavior,
-    visibilityEnabled,
-    visibilityOperator,
-    widgetId,
-  ]);
+  };
 
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent<HTMLDialogElement>) => {
@@ -320,6 +305,19 @@ function WidgetEditForm({
   const accentOverride = accentColor
     ? { '--color-accent': accentColor, '--ui-switch-on': accentColor } as React.CSSProperties
     : undefined;
+
+  // The first source can be added here, even in an empty workspace.
+  const sourceSection = widgetDef.acceptsSources && widgetDef.acceptsSources.length > 0 && (
+    <SourcePicker
+      key={`${widgetId}:${widgetType}`}
+      widgetType={widgetType}
+      bindings={widgetDef.acceptsSources}
+      sources={sources ?? []}
+      data={data}
+      onChange={handleChange}
+      onViewSource={onViewSource}
+    />
+  );
 
   const scrollBodyClassName = isDialog
     ? 'flex-1 overflow-y-auto p-6 space-y-6'
@@ -397,6 +395,32 @@ function WidgetEditForm({
         style={SCROLL_BODY_STYLE}
         hidden={nestedEdit !== null}
       >
+        {!optionsFirst && sourceSection}
+
+        {/* Inside this provider a widget's own OptionsPreview renders nothing:
+            the panel previews the real widget below, so a widget that still
+            carries a hand-written mock-up never shows two previews at once. */}
+        <HostRendersPreviewProvider>
+          <NestedWidgetEditorProvider value={openNestedEditor}>
+            {OptionsComponent ? (
+              <OptionsComponent data={data} onChange={handleOptionsChange} linkedSource={linkedSource} />
+            ) : optionsSchema && optionsSchema.length > 0 ? (
+              <SchemaOptionsForm schema={optionsSchema} data={data} onChange={handleOptionsChange} />
+            ) : (
+              <div className="text-center py-8 text-[var(--ui-text-muted)]">
+                <p>No additional configuration options available for this widget.</p>
+              </div>
+            )}
+          </NestedWidgetEditorProvider>
+        </HostRendersPreviewProvider>
+
+        {optionsFirst && sourceSection}
+
+        {/* One preview for every widget, rendered from the live form state.
+            Widgets used to hand-write their own mock-up here, which only half
+            of them did and none of them kept in step with the real thing. */}
+        <WidgetLivePreview widgetType={widgetType} data={data} theme={theme} />
+
         {/* Coming Soon Toggle */}
         <div className="flex items-center justify-between gap-4 p-3 rounded-lg bg-[var(--ui-item-bg)] border border-[color:var(--ui-item-border)]">
           <div>
@@ -406,6 +430,7 @@ function WidgetEditForm({
           <button
             type="button"
             role="switch"
+            aria-label="Coming Soon"
             aria-checked={comingSoon}
             onClick={() => setComingSoon(!comingSoon)}
             className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0"
@@ -546,41 +571,6 @@ function WidgetEditForm({
             </div>
           )}
         </div>
-
-        {/* The first source can be added here, even in an empty workspace. */}
-        {widgetDef.acceptsSources && widgetDef.acceptsSources.length > 0 && (
-          <SourcePicker
-            key={`${widgetId}:${widgetType}`}
-            widgetType={widgetType}
-            bindings={widgetDef.acceptsSources}
-            sources={sources ?? []}
-            data={data}
-            onChange={handleChange}
-            onViewSource={onViewSource}
-          />
-        )}
-
-        {/* Inside this provider a widget's own OptionsPreview renders nothing:
-            the panel previews the real widget below, so a widget that still
-            carries a hand-written mock-up never shows two previews at once. */}
-        <HostRendersPreviewProvider>
-          <NestedWidgetEditorProvider value={openNestedEditor}>
-            {OptionsComponent ? (
-              <OptionsComponent data={data} onChange={handleOptionsChange} linkedSource={linkedSource} />
-            ) : optionsSchema && optionsSchema.length > 0 ? (
-              <SchemaOptionsForm schema={optionsSchema} data={data} onChange={handleOptionsChange} />
-            ) : (
-              <div className="text-center py-8 text-[var(--ui-text-muted)]">
-                <p>No additional configuration options available for this widget.</p>
-              </div>
-            )}
-          </NestedWidgetEditorProvider>
-        </HostRendersPreviewProvider>
-
-        {/* One preview for every widget, rendered from the live form state.
-            Widgets used to hand-write their own mock-up here, which only half
-            of them did and none of them kept in step with the real thing. */}
-        <WidgetLivePreview widgetType={widgetType} data={data} theme={theme} />
       </div>
 
       {/* Nested child editor: the same surface a top-level widget gets
@@ -597,7 +587,7 @@ function WidgetEditForm({
               bindings={nestedDef.acceptsSources}
               sources={sources ?? []}
               data={nestedData}
-              onChange={setNestedData}
+              onChange={changeNested}
               onViewSource={onViewSource}
             />
           )}
@@ -631,10 +621,10 @@ function WidgetEditForm({
         {nestedEdit && nestedDef ? (
           <div className="flex items-center justify-end gap-3">
             <span className="mr-auto text-xs text-[var(--ui-text-muted)]">
-              Kept when you save {widgetDef.name}
+              {onChange ? 'Shown on the canvas as you edit' : `Kept when you save ${widgetDef.name}`}
             </span>
             <button
-              onClick={closeNestedEditor}
+              onClick={cancelNestedEditor}
               className="px-4 py-2 text-sm font-medium text-[var(--ui-text-muted)] bg-[var(--ui-item-bg)] hover:bg-[var(--ui-item-hover)] rounded-lg transition-colors"
             >
               Cancel
@@ -643,13 +633,16 @@ function WidgetEditForm({
               onClick={applyNestedEditor}
               className="px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors hover:opacity-90 bg-[var(--color-accent)]"
             >
-              Apply
+              {onChange ? 'Done' : 'Apply'}
             </button>
           </div>
         ) : (
-          <div className="flex justify-end gap-3">
+          <div className="flex items-center justify-end gap-3">
+            {onChange && (
+              <span className="mr-auto text-xs text-[var(--ui-text-muted)]">Shown on the canvas as you edit</span>
+            )}
             <button
-              onClick={onClose}
+              onClick={onCancel}
               className="px-4 py-2 text-sm font-medium text-[var(--ui-text-muted)] bg-[var(--ui-item-bg)] hover:bg-[var(--ui-item-hover)] rounded-lg transition-colors"
             >
               Cancel
@@ -658,7 +651,7 @@ function WidgetEditForm({
               onClick={handleSave}
               className="px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors hover:opacity-90 bg-[var(--color-accent)]"
             >
-              Save Changes
+              {onChange ? 'Done' : 'Save Changes'}
             </button>
           </div>
         )}
