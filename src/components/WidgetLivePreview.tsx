@@ -14,6 +14,8 @@ import {
   getWidget,
   OptionsPreview,
   WidgetPreviewProvider,
+  inkStyle,
+  mixColors,
   type IconName,
 } from '@firstform/campus-hub-widget-sdk';
 import { useEngineTheme, type EngineTheme } from '../lib/ThemeContext';
@@ -178,7 +180,8 @@ export function WidgetLivePreview({ widgetType, data, theme }: WidgetLivePreview
             style={{
               width: stageWidth,
               height: stageHeight,
-              backgroundColor: `${resolvedTheme.primary}40`,
+              ...inkStyle(resolvedTheme.background),
+              backgroundColor: mixColors(resolvedTheme.primary, resolvedTheme.background, 0.25),
             }}
           >
             <PreviewErrorBoundary

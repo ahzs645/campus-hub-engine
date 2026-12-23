@@ -1,7 +1,10 @@
 // Configuration types and pure utilities (no Node.js dependencies)
 import {
+  normalizeCounterTheme,
   normalizeVisibilityCondition,
+  normalizeWidgetAppearance,
   type SimpleVisibilityCondition,
+  type WidgetAppearance,
 } from '@firstform/campus-hub-widget-sdk';
 
 export interface WidgetConfig {
@@ -15,6 +18,8 @@ export interface WidgetConfig {
   props?: Record<string, unknown>;
   comingSoon?: boolean;
   visibilityCondition?: SimpleVisibilityCondition;
+  /** Colours of this widget alone. Unset follows the display. */
+  appearance?: WidgetAppearance;
 }
 
 export interface LogoConfig {
@@ -29,6 +34,11 @@ export interface DisplayConfig {
     accent: string;
     background: string;
   };
+  /**
+   * Colours for the other tone: dark when `theme` is light, and the reverse.
+   * Unset derives them from `theme`.
+   */
+  counterTheme?: { primary: string; accent: string; background: string };
   schoolName: string;
   tickerEnabled: boolean;
   comingSoon?: boolean;
@@ -90,6 +100,7 @@ export function normalizeConfig(raw: unknown): DisplayConfig {
       props: isRecord(item.props) ? item.props : undefined,
       comingSoon: item.comingSoon === true ? true : undefined,
       visibilityCondition: normalizeVisibilityCondition(item.visibilityCondition),
+      appearance: normalizeWidgetAppearance(item.appearance),
     };
   });
   const tickerEnabled = layout.some((item) => item.type === 'news-ticker');
@@ -111,6 +122,7 @@ export function normalizeConfig(raw: unknown): DisplayConfig {
           ? rawTheme.background
           : DEFAULT_CONFIG.theme.background,
     },
+    counterTheme: normalizeCounterTheme(safe.counterTheme),
     schoolName:
       typeof safe.schoolName === 'string' && safe.schoolName.trim().length > 0
         ? safe.schoolName

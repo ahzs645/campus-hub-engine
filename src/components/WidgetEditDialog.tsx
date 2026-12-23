@@ -18,9 +18,11 @@ import {
   removeSourceBinding,
   useSourceDisabledReason,
   useSourcePicker,
+  widgetTheme,
 } from '@firstform/campus-hub-widget-sdk';
 import { WidgetLivePreview } from './WidgetLivePreview';
-import type { EngineTheme } from '../lib/ThemeContext';
+import { WidgetColors } from './WidgetColors';
+import { useEngineTheme, type EngineTheme } from '../lib/ThemeContext';
 import type {
   LinkedSource,
   NestedWidgetEditRequest,
@@ -29,6 +31,7 @@ import type {
   SourceCapabilities,
   SourcePickRequest,
   SourceReference,
+  WidgetAppearance,
 } from '@firstform/campus-hub-widget-sdk';
 
 /**
@@ -62,6 +65,7 @@ export interface WidgetEditDialogProps {
     data: Record<string, unknown>,
     comingSoon: boolean,
     visibilityCondition?: SimpleVisibilityCondition,
+    appearance?: WidgetAppearance,
   ) => void;
   onClose: () => void;
   /**
@@ -80,6 +84,10 @@ export interface WidgetEditDialogProps {
    * surrounding EngineThemeProvider.
    */
   theme?: EngineTheme;
+  /** Template colours for the other tone, when they are set. */
+  counterTheme?: EngineTheme;
+  /** The widget's own light/dark choice and colours. */
+  initialAppearance?: WidgetAppearance;
   /** Optional: host-provided navigation to a linked source's detail view */
   onViewSource?: (sourceId: string) => void;
 }
@@ -108,12 +116,17 @@ function WidgetEditForm({
   onCancel = onClose,
   sources,
   accentColor,
-  theme,
+  theme: hostTheme,
+  counterTheme,
+  initialAppearance,
   onViewSource,
   presentation,
 }: WidgetEditPanelProps & { presentation: 'dialog' | 'panel' }) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const [comingSoon, setComingSoon] = useState(initialComingSoon);
+  const [appearance, setAppearance] = useState(initialAppearance);
+  const contextTheme = useEngineTheme();
+  const theme = hostTheme ?? contextTheme;
   const [visibilityEnabled, setVisibilityEnabled] = useState(
     initialVisibilityCondition !== undefined,
   );
@@ -185,10 +198,12 @@ function WidgetEditForm({
     initialData,
     initialComingSoon ?? false,
     initialVisibilityCondition ?? null,
+    initialAppearance ?? null,
   ]);
   useEffect(() => {
     setData(initialData);
     setComingSoon(initialComingSoon);
+    setAppearance(initialAppearance);
     setVisibilityEnabled(initialVisibilityCondition !== undefined);
     setSignalKey(initialVisibilityCondition?.source.key ?? 'emergency');
     setVisibilityOperator(initialVisibilityCondition?.operator ?? 'equals');
@@ -275,18 +290,18 @@ function WidgetEditForm({
       }
     : undefined;
 
-  const formKey = JSON.stringify([data, comingSoon, visibilityCondition ?? null]);
+  const formKey = JSON.stringify([data, comingSoon, visibilityCondition ?? null, appearance ?? null]);
   const reportedKey = useRef(formKey);
   useEffect(() => {
     if (!onChange || !visibilityValid || reportedKey.current === formKey) return;
     reportedKey.current = formKey;
-    onChange(widgetId, data, comingSoon, visibilityCondition);
+    onChange(widgetId, data, comingSoon, visibilityCondition, appearance);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- formKey covers the form's values.
   }, [formKey, visibilityValid, onChange, widgetId]);
 
   const handleSave = () => {
     if (!visibilityValid) return;
-    onSave(widgetId, data, comingSoon, visibilityCondition);
+    onSave(widgetId, data, comingSoon, visibilityCondition, appearance);
     onClose();
   };
 
@@ -419,7 +434,19 @@ function WidgetEditForm({
         {/* One preview for every widget, rendered from the live form state.
             Widgets used to hand-write their own mock-up here, which only half
             of them did and none of them kept in step with the real thing. */}
-        <WidgetLivePreview widgetType={widgetType} data={data} theme={theme} />
+        <WidgetLivePreview
+          widgetType={widgetType}
+          data={data}
+          theme={widgetTheme(theme, appearance, counterTheme)}
+        />
+
+        <WidgetColors
+          key={initialStateKey}
+          theme={theme}
+          counterTheme={counterTheme}
+          value={appearance}
+          onChange={setAppearance}
+        />
 
         {/* Coming Soon Toggle */}
         <div className="flex items-center justify-between gap-4 p-3 rounded-lg bg-[var(--ui-item-bg)] border border-[color:var(--ui-item-border)]">
@@ -612,7 +639,7 @@ function WidgetEditForm({
             )}
           </HostRendersPreviewProvider>
 
-          <WidgetLivePreview widgetType={nestedEdit.widgetType} data={nestedData} theme={theme} />
+          <WidgetLivePreview widgetType={nestedEdit.widgetType} data={nestedData} theme={widgetTheme(theme, appearance, counterTheme)} />
         </div>
       )}
 

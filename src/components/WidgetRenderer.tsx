@@ -3,6 +3,7 @@ import {
   DISPLAY_WIDGET_COMPONENTS,
   invalidateDisplayWidgetComponent,
 } from '../lib/display-widget-components';
+import { widgetSurfaceStyle, widgetTheme } from '@firstform/campus-hub-widget-sdk';
 import type { WidgetConfig } from '../lib/config';
 import { WidgetErrorBoundary } from './WidgetErrorBoundary';
 
@@ -13,6 +14,8 @@ interface WidgetRendererProps {
     accent: string;
     background: string;
   };
+  /** Colours of the display's other tone, for a widget held in it. */
+  counterTheme?: WidgetRendererProps['theme'];
   corsProxy?: string;
   /**
    * Mount and blur the real widget behind the "Coming Soon" veil instead of
@@ -49,7 +52,8 @@ function ComingSoonBadge({ theme, veiled }: { theme: WidgetRendererProps['theme'
 
 export default function WidgetRenderer({
   widget,
-  theme,
+  theme: displayTheme,
+  counterTheme,
   corsProxy,
   previewComingSoon = false,
   retryDelayMs,
@@ -62,6 +66,8 @@ export default function WidgetRenderer({
     invalidateDisplayWidgetComponent(widgetType);
     setAttempt((current) => current + 1);
   }, [widgetType]);
+
+  const theme = widgetTheme(displayTheme, widget.appearance, counterTheme);
 
   const placeholderStyle = {
     borderColor: `${theme.accent}40`,
@@ -87,7 +93,7 @@ export default function WidgetRenderer({
     return (
       <div
         className="h-full rounded-2xl flex items-center justify-center border-2 border-dashed"
-        style={placeholderStyle}
+        style={{ ...widgetSurfaceStyle(displayTheme, theme, widget.appearance), ...placeholderStyle }}
       >
         <span className="text-white/50 text-sm">Unknown widget: {widget.type}</span>
       </div>
@@ -95,7 +101,7 @@ export default function WidgetRenderer({
   }
 
   return (
-    <div className="h-full w-full relative" style={{ '--widget-theme-tint': `${theme.primary}18` } as CSSProperties}>
+    <div className="h-full w-full relative" style={{ ...widgetSurfaceStyle(displayTheme, theme, widget.appearance), '--widget-theme-tint': `${theme.primary}18` } as CSSProperties}>
       <div className={widget.comingSoon ? 'h-full w-full blur-sm grayscale pointer-events-none select-none' : 'h-full w-full'}>
         <WidgetErrorBoundary
           key={attempt}

@@ -325,6 +325,7 @@ describe('WidgetEditPanel source picker', () => {
         behavior: 'pulse',
         autoHideSeconds: 10,
       },
+      undefined,
     );
   });
 });
@@ -514,7 +515,7 @@ describe('WidgetEditPanel live edits', () => {
     render(panel('a', on));
     expect(on.change).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText('Label'), '!');
-    expect(on.change.mock.calls).toEqual([['a', { label: 'a!' }, false, undefined]]);
+    expect(on.change.mock.calls).toEqual([['a', { label: 'a!' }, false, undefined, undefined]]);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(on.cancel).toHaveBeenCalledOnce();
     expect(on.close).not.toHaveBeenCalled();
@@ -539,6 +540,6 @@ describe('WidgetEditPanel live edits', () => {
     await user.clear(screen.getByLabelText(/Signal key/));
     expect(on.change).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText(/Signal key/), 'x');
-    expect(on.change).toHaveBeenLastCalledWith('a', { label: 'a' }, false, expect.objectContaining({ source: { kind: 'signal', key: 'x' } }));
+    expect(on.change).toHaveBeenLastCalledWith('a', { label: 'a' }, false, expect.objectContaining({ source: { kind: 'signal', key: 'x' } }), undefined);
   });
 });

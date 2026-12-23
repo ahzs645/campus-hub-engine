@@ -10,7 +10,7 @@
  *   <DisplayRenderer config={config} />
  */
 import { useMemo, useRef, useEffect, useLayoutEffect, useState } from 'react';
-import type { VisibilitySignal } from '@firstform/campus-hub-widget-sdk';
+import { themeForTone, type ThemeTone, type VisibilitySignal } from '@firstform/campus-hub-widget-sdk';
 import type { LogoConfig, WidgetConfig } from '../lib/config';
 import { normalizeConfig, DEFAULT_CONFIG } from '../lib/config';
 import { useWidgetVisibility } from '../lib/widget-visibility';
@@ -30,6 +30,8 @@ interface DisplayRendererProps {
   designWidth?: number;
   /** Runtime signals. Undefined keeps all widgets visible for editing/previews. */
   visibilitySignals?: readonly VisibilitySignal[];
+  /** Light or dark for the whole display. Unset keeps the config's own theme. */
+  tone?: ThemeTone;
 }
 
 export function DisplayRenderer({
@@ -37,6 +39,7 @@ export function DisplayRenderer({
   className,
   designWidth = 1920,
   visibilitySignals,
+  tone,
 }: DisplayRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
@@ -45,6 +48,13 @@ export function DisplayRenderer({
     () => (rawConfig ? normalizeConfig(rawConfig) : DEFAULT_CONFIG),
     [rawConfig]
   );
+
+  const theme = useMemo(
+    () => themeForTone(config.theme, tone, config.counterTheme),
+    [config, tone],
+  );
+  // Whichever palette is not in use serves widgets held in the other tone.
+  const counterTheme = theme === config.theme ? config.counterTheme : config.theme;
 
   const gridCols = config.gridCols ?? 12;
   const gridRows = config.gridRows ?? 8;
@@ -117,7 +127,7 @@ export function DisplayRenderer({
         minHeight: 0,
         aspectRatio,
         overflow: 'hidden',
-        backgroundColor: config.theme.background,
+        backgroundColor: theme.background,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -171,7 +181,8 @@ export function DisplayRenderer({
               {visible ? (
                 <WidgetRenderer
                   widget={widget}
-                  theme={config.theme}
+                  theme={theme}
+                  counterTheme={counterTheme}
                 />
               ) : null}
             </div>
@@ -179,7 +190,7 @@ export function DisplayRenderer({
         })}
         </div>
         {config.comingSoon && (
-          <ComingSoonOverlay theme={config.theme} logo={config.logo} />
+          <ComingSoonOverlay theme={theme} logo={config.logo} />
         )}
       </div>
     </div>
