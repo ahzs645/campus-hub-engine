@@ -104,6 +104,8 @@ export {
   DEFAULT_DISPLAY_GRID_COLS,
   DEFAULT_DISPLAY_GRID_ROWS,
   DISPLAY_REFERENCE_HEIGHT,
+  DISPLAY_WIDGET_MARGIN,
+  GAPLESS_CSS,
   getContentScaleStyle,
   resolveDisplayPreviewMetrics,
   resolveDisplayPreviewMetricsForCellHeight,

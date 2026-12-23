@@ -4,8 +4,9 @@ import { DISPLAY_WIDGET_MARGIN, resolveDisplayPreviewMetrics } from './display-p
 
 describe('preview spacing', () => {
   it('matches the display at any size', () => {
-    expect(resolveDisplayPreviewMetrics({ displayHeight: 1080 }).gridMargin).toBe(DISPLAY_WIDGET_MARGIN)
-    expect(resolveDisplayPreviewMetrics({ displayHeight: 540 }).gridMargin).toBe(DISPLAY_WIDGET_MARGIN / 2)
+    const widgetMargin = DISPLAY_WIDGET_MARGIN
+    expect(resolveDisplayPreviewMetrics({ displayHeight: 1080, widgetMargin }).gridMargin).toBe(DISPLAY_WIDGET_MARGIN)
+    expect(resolveDisplayPreviewMetrics({ displayHeight: 540, widgetMargin }).gridMargin).toBe(DISPLAY_WIDGET_MARGIN / 2)
   })
 
   it('has none when the display has no gaps', () => {

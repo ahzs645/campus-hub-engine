@@ -4,7 +4,7 @@ export const DEFAULT_DISPLAY_ASPECT_RATIO = 16 / 9;
 export const DEFAULT_DISPLAY_GRID_COLS = 12;
 export const DEFAULT_DISPLAY_GRID_ROWS = 8;
 export const DISPLAY_REFERENCE_HEIGHT = 1080;
-/** Space on each side of a widget at the reference height, so 8px between two. */
+/** What DisplayRenderer leaves on each side of a widget at the reference height. */
 export const DISPLAY_WIDGET_MARGIN = 4;
 
 /**
@@ -22,6 +22,8 @@ export interface DisplayPreviewMetricsInput {
   displayWidth?: number;
   displayHeight?: number;
   referenceHeight?: number;
+  /** Space on each side of a widget at the reference height. */
+  widgetMargin?: number;
   /** The display's own setting: widgets touch each other. */
   gapless?: boolean;
 }
@@ -56,6 +58,7 @@ export function resolveDisplayPreviewMetrics({
   displayWidth,
   displayHeight,
   referenceHeight = DISPLAY_REFERENCE_HEIGHT,
+  widgetMargin = 8,
   gapless = false,
 }: DisplayPreviewMetricsInput = {}): DisplayPreviewMetrics {
   const normalizedAspectRatio = coercePositiveNumber(
@@ -106,7 +109,7 @@ export function resolveDisplayPreviewMetrics({
     cellHeight,
     gridMargin: gapless
       ? 0
-      : Math.max(1, (resolvedHeight * DISPLAY_WIDGET_MARGIN) / normalizedReferenceHeight),
+      : Math.max(1, (resolvedHeight * widgetMargin) / normalizedReferenceHeight),
     contentScale: resolvedHeight / normalizedReferenceHeight,
   };
 }
