@@ -116,8 +116,11 @@ describe('source overlays in native widget dialogs', () => {
       <WidgetEditPanel widgetId="url" widgetType="source-portal-url-test" initialData={{}}
         sources={[personal]} onSave={onSave} onClose={vi.fn()} />
     </SourcePickerProvider>);
-    await user.click(screen.getByRole('button', { name: 'Data Source' }));
     await user.click(screen.getByRole('button', { name: /Personal source/ }));
+    // The linked source takes the list's place, with a way to change it.
+    expect(screen.getByText('Linked source')).toBeInTheDocument();
+    expect(screen.queryByText('Pick a source from your library', { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change source' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(onSave.mock.calls[0][1]).toMatchObject({ sourceUrl: personal.url, __sourceRef: { sourceId: personal._id } });
   });

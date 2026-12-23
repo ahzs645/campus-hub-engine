@@ -721,10 +721,6 @@ function SourcePicker({
 }) {
   const openSourcePicker = useSourcePicker();
   const getSourceDisabledReason = useSourceDisabledReason();
-  const [expanded, setExpanded] = useState(() => !getSourceReference(data) && sources.every((source) => {
-    const match = matchSourceToBindings(source as LinkedSource, bindings);
-    return !match?.compatible || Boolean(getSourceDisabledReason?.(source as LinkedSource, match.binding));
-  }));
   const [selectedSources, setSelectedSources] = useState<LinkedSource[]>([]);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const currentData = useRef(data);
@@ -779,7 +775,6 @@ function SourcePicker({
     }
     setSelectedSources((current) => [...current.filter((entry) => entry._id !== source._id), source as LinkedSource]);
     setSelectionError(null);
-    setExpanded(false);
   };
 
   const handleUnlink = (reference: SourceReference) => {
@@ -790,7 +785,6 @@ function SourcePicker({
     currentData.current = next;
     onChange(next);
     setSelectionError(null);
-    setExpanded(true);
   };
 
   const openPicker = (initialTab: 'library' | 'store' | 'create') => {
@@ -829,29 +823,18 @@ function SourcePicker({
     !sourceRefs.some((ref) => ref.sourceId === source._id && ref.propName === binding.propName),
   );
 
+  // A linked source stands alone; the host's picker is how it is changed.
+  const showSources = sourceRefs.length === 0 || !openSourcePicker;
   const hint = bindings.find((b) => b.capabilityHint)?.capabilityHint;
 
   return (
     <div className="rounded-lg overflow-hidden border border-[color:var(--ui-item-border)] bg-[var(--ui-item-bg)]">
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        aria-expanded={expanded}
-        className="w-full flex items-center justify-between px-4 py-3 text-left"
-      >
-        <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-[var(--color-accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
-          </svg>
-          <span className="text-sm font-medium text-[var(--ui-text)]">Data Source</span>
-        </div>
-        <svg
-          className={`w-4 h-4 text-[var(--ui-text-muted)] transition-transform ${expanded ? 'rotate-180' : ''}`}
-          fill="none" stroke="currentColor" viewBox="0 0 24 24"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      <div className="flex items-center gap-2 px-4 py-3">
+        <svg className="w-4 h-4 text-[var(--color-accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
         </svg>
-      </button>
+        <h4 className="text-sm font-medium text-[var(--ui-text)]">Data Source</h4>
+      </div>
 
       {selectionError && <p role="alert" className="px-4 pb-3 text-xs text-red-600 dark:text-red-400">{selectionError}</p>}
 
@@ -917,7 +900,7 @@ function SourcePicker({
         );
       })}
 
-      {expanded && (
+      {showSources && (
         <div className="px-4 pb-4 space-y-2 border-t border-[color:var(--ui-item-border)] pt-3">
           <p className="text-xs text-[var(--ui-text-muted)] mb-2">
             {bindings.every((binding) => binding.mode === 'reference')
@@ -997,6 +980,11 @@ function SourcePicker({
 
       {openSourcePicker && (
         <div className="flex flex-wrap gap-2 border-t border-[color:var(--ui-item-border)] px-4 py-3">
+          {sourceRefs.length > 0 && (
+            <button type="button" onClick={() => openPicker('library')} className="rounded-lg border border-[color:var(--ui-item-border)] px-3 py-2 text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-item-hover)]">
+              Change source
+            </button>
+          )}
           <button type="button" onClick={() => openPicker('store')} className="rounded-lg border border-[color:var(--ui-item-border)] px-3 py-2 text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--ui-item-hover)]">
             Browse source store
           </button>
