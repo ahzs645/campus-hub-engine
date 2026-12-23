@@ -1,3 +1,5 @@
+'use client';
+
 import { useCallback, useState, type CSSProperties } from 'react';
 import {
   DISPLAY_WIDGET_COMPONENTS,
